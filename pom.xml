@@ -7,7 +7,7 @@
 	<properties>
 		<bundle.symbolicName>org.cytoscape.webservice-psicquic-client</bundle.symbolicName>
 		<bundle.namespace>org.cytoscape.webservice.psicquic</bundle.namespace>
-		<cytoscape.api.version>3.10.0</cytoscape.api.version>
+		<cytoscape.api.version>3.11.0-SNAPSHOT</cytoscape.api.version>
 		<junit.version>4.13.2</junit.version>
 		<maven-compiler-plugin.version>3.15.0</maven-compiler-plugin.version>
 		<maven-bundle-plugin.version>6.0.2</maven-bundle-plugin.version>
@@ -18,7 +18,7 @@
 
 	<groupId>org.cytoscape</groupId>
 	<artifactId>webservice-psicquic-client</artifactId>
-	<version>3.6.1</version>
+	<version>3.7.0</version>
 	<name>PSICQUIC Web Service Client</name>
 	<packaging>bundle</packaging>
 
@@ -99,10 +99,10 @@
 				</configuration>
 			</plugin>
 			<plugin>
-				<!-- Successor of org.jvnet.jaxb2.maven2:maven-jaxb2-plugin; the 2.x line still generates javax.xml.bind code, which is what Cytoscape provides -->
+				<!-- Successor of org.jvnet.jaxb2.maven2:maven-jaxb2-plugin; 4.x generates jakarta.xml.bind code, which is what Cytoscape 3.11 / Karaf 4.5 provides -->
 				<groupId>org.jvnet.jaxb</groupId>
 				<artifactId>jaxb-maven-plugin</artifactId>
-				<version>2.0.15</version>
+				<version>4.0.0</version>
 				<executions>
 					<execution>
 						<id>miriam</id>
@@ -139,19 +139,8 @@
 				<artifactId>maven-bundle-plugin</artifactId>
 				<version>${maven-bundle-plugin.version}</version>
 				<extensions>true</extensions>
-				<executions>
-					<!-- Lets Eclipse (m2e PDE connector) regenerate the manifest in target/classes on incremental builds -->
-					<execution>
-						<id>bundle-manifest</id>
-						<phase>process-classes</phase>
-						<goals>
-							<goal>manifest</goal>
-						</goals>
-						<configuration>
-							<supportIncrementalBuild>true</supportIncrementalBuild>
-						</configuration>
-					</execution>
-				</executions>
+				<!-- The former "bundle-manifest" execution (goal manifest at process-classes, only used by Eclipse m2e) was removed:
+				     it fails with "The default package is not permitted" now that jakarta JAXB jars (module-info.class) are involved. -->
 				<configuration>
 					<instructions>
 						<Bundle-SymbolicName>${bundle.symbolicName}</Bundle-SymbolicName>
@@ -159,9 +148,15 @@
 						<Export-Package>!${bundle.namespace}.*</Export-Package>
 						<Private-Package>${bundle.namespace}.*</Private-Package>
 						<Bundle-Activator>${bundle.namespace}.CyActivator</Bundle-Activator>
-						<Embed-Dependency>*;scope=compile|runtime</Embed-Dependency>
+						<!-- Embed jaxb-runtime/jaxb-core (not the API, which Karaf provides) but import their istack/txw2/activation
+						     dependencies; istack-commons-runtime 4.x and txw2 4.x are provided by Karaf's jaxb feature (see io-impl) -->
+						<Embed-Dependency>*;scope=compile|runtime;artifactId=!jakarta.xml.bind-api|jakarta.activation-api|angus-activation|istack-commons-runtime|txw2</Embed-Dependency>
 						<Embed-Transitive>true</Embed-Transitive>
-						<Import-Package>*;resolution:=optional</Import-Package>
+						<Import-Package>
+							com.sun.istack*;version="[4.0,5)",
+							com.sun.xml.txw2*;version="0.0",
+							*;resolution:=optional
+						</Import-Package>
 					</instructions>
 				</configuration>
 			</plugin>
@@ -229,6 +224,18 @@
 			<scope>provided</scope>
 		</dependency>
 
+		<dependency>
+			<groupId>jakarta.xml.bind</groupId>
+			<artifactId>jakarta.xml.bind-api</artifactId>
+			<version>4.0.2</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.glassfish.jaxb</groupId>
+			<artifactId>jaxb-runtime</artifactId>
+			<version>4.0.5</version>
+		</dependency>
+
 		<!-- MI Cluster dependency (embedded into the bundle together with its transitive dependencies, see Embed-Dependency) -->
 		<dependency>
 			<groupId>uk.ac.ebi.enfin.mi.cluster</groupId>
@@ -246,6 +253,15 @@
 					<groupId>net.sf.json-lib</groupId>
 					<artifactId>json-lib</artifactId>
 				</exclusion>
+				<!-- javax.xml.bind based; replaced by the repackaged psi25-xml-jakarta / psicquic-registry-client-jakarta below -->
+				<exclusion>
+					<groupId>psidev.psi.mi</groupId>
+					<artifactId>psi25-xml</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.hupo.psi.mi.psicquic</groupId>
+					<artifactId>psicquic-registry-client</artifactId>
+				</exclusion>
 				<!-- Provided by Cytoscape's pax-logging; import them instead of embedding a second logging stack -->
 				<exclusion>
 					<groupId>log4j</groupId>
@@ -257,18 +273,19 @@
 				</exclusion>
 			</exclusions>
 		</dependency>
+		<!-- psi25-xml and psicquic-registry-client are built against javax.xml.bind; these are the same libraries with
+		     javax.xml.bind relocated to jakarta.xml.bind (modules of the psi-mi app repository) -->
 		<dependency>
-			<groupId>psidev.psi.mi</groupId>
-			<artifactId>psi25-xml</artifactId>
-			<version>1.8.6</version>
+			<groupId>org.cytoscape</groupId>
+			<artifactId>psi25-xml-jakarta</artifactId>
+			<version>3.5.0</version>
 			<optional>true</optional>
-			<exclusions>
-				<!-- Only published to the defunct SpringSource EBR (http), which Maven 3.8+ blocks -->
-				<exclusion>
-					<groupId>org.apache.commons</groupId>
-					<artifactId>com.springsource.org.apache.commons.collections</artifactId>
-				</exclusion>
-			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>org.cytoscape</groupId>
+			<artifactId>psicquic-registry-client-jakarta</artifactId>
+			<version>3.5.0</version>
+			<optional>true</optional>
 		</dependency>
 		<dependency>
 			<groupId>psidev.psi.mi</groupId>
@@ -276,6 +293,10 @@
 			<version>1.8.6</version>
 			<optional>true</optional>
 			<exclusions>
+				<exclusion>
+					<groupId>psidev.psi.mi</groupId>
+					<artifactId>psi25-xml</artifactId>
+				</exclusion>
 				<!-- SpringSource EBR repackagings: collections is unresolvable (http-only repo), lang duplicates commons-lang below -->
 				<exclusion>
 					<groupId>org.apache.commons</groupId>
