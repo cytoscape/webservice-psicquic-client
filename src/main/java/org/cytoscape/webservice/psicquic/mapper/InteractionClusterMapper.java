@@ -450,6 +450,7 @@ public class InteractionClusterMapper {
 	}
 
 	private String validateNamespace(final String columnName) {
+		ensureInitialized();
 
 		// This is a hack for db's bug
 		if (columnName.equals("entrezgene/locuslink"))

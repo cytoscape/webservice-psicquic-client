@@ -84,8 +84,9 @@ public class CyNetworkBuilder {
 
 	public CyNetworkBuilder(final CyServiceRegistrar serviceRegistrar) {
 		this.serviceRegistrar = serviceRegistrar;
+		// Don't call mapper.ensureInitialized() here: it parses the ~580 KB MIRIAM resource file, and this is
+		// constructed when the app starts. The mapper initializes itself when it's first needed.
 		mapper = new InteractionClusterMapper();
-		mapper.ensureInitialized();
 	}
 
 	public CyNetwork buildNetwork(final InteractionCluster iC) throws IOException {
