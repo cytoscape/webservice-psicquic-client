@@ -13,12 +13,13 @@
 		<maven-bundle-plugin.version>6.0.2</maven-bundle-plugin.version>
 		<maven-surefire-plugin.version>3.5.6</maven-surefire-plugin.version>
 		<osgi.api.version>7.0.0</osgi.api.version>
+		<jackson.version>2.18.13</jackson.version> <!-- the version in the cytoscape-rest feature of gui-distribution -->
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	</properties>
 
 	<groupId>org.cytoscape</groupId>
 	<artifactId>webservice-psicquic-client</artifactId>
-	<version>3.7.1</version>
+	<version>3.7.2</version>
 	<name>PSICQUIC Web Service Client</name>
 	<packaging>bundle</packaging>
 
@@ -155,6 +156,9 @@
 						<Import-Package>
 							com.sun.istack*;version="[4.0,5)",
 							com.sun.xml.txw2*;version="0.0",
+							<!-- Only psimitab's GraphML converter uses Guava, and this app does not use that converter -->
+							!com.google.common.*,
+							com.fasterxml.jackson.*,
 							*;resolution:=optional
 						</Import-Package>
 					</instructions>
@@ -236,6 +240,26 @@
 			<version>4.0.5</version>
 		</dependency>
 
+		<!-- Used by miscore (transitive of micluster); provided by Cytoscape -->
+		<dependency>
+			<groupId>com.fasterxml.jackson.core</groupId>
+			<artifactId>jackson-annotations</artifactId>
+			<version>${jackson.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.fasterxml.jackson.core</groupId>
+			<artifactId>jackson-core</artifactId>
+			<version>${jackson.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.fasterxml.jackson.core</groupId>
+			<artifactId>jackson-databind</artifactId>
+			<version>${jackson.version}</version>
+			<scope>provided</scope>
+		</dependency>
+
 		<!-- MI Cluster dependency (embedded into the bundle together with its transitive dependencies, see Embed-Dependency) -->
 		<dependency>
 			<groupId>uk.ac.ebi.enfin.mi.cluster</groupId>
@@ -261,6 +285,11 @@
 				<exclusion>
 					<groupId>org.hupo.psi.mi.psicquic</groupId>
 					<artifactId>psicquic-registry-client</artifactId>
+				</exclusion>
+				<!-- Not needed: see the Guava note in Import-Package -->
+				<exclusion>
+					<groupId>com.google.guava</groupId>
+					<artifactId>guava</artifactId>
 				</exclusion>
 				<!-- Provided by Cytoscape's pax-logging; import them instead of embedding a second logging stack -->
 				<exclusion>
@@ -293,6 +322,10 @@
 			<version>1.8.6</version>
 			<optional>true</optional>
 			<exclusions>
+				<exclusion>
+					<groupId>com.google.guava</groupId>
+					<artifactId>guava</artifactId>
+				</exclusion>
 				<exclusion>
 					<groupId>psidev.psi.mi</groupId>
 					<artifactId>psi25-xml</artifactId>
