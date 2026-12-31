@@ -36,6 +36,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import jakarta.xml.bind.JAXBContext;
@@ -66,7 +67,9 @@ public class InteractionClusterMapper {
 
 	private static final Pattern SPLITTER = Pattern.compile("\\|");
 	private static final Pattern SPLITTER_NAME_SPACE = Pattern.compile("\\:");
-	private static final Pattern SPLITTER_TYPE = Pattern.compile("\\(");
+	// A value, which is in quotes if it contains special characters, and its optional description in parentheses
+	private static final Pattern VALUE = Pattern.compile("(\"(?:[^\"\\\\]|\\\\.)*\"|[^(]*)(?:\\((.*)\\))?.*");
+	private static final Pattern NUMBER = Pattern.compile("\\d+");
 
 	private static final String SCHEMA_NAMESPACE = "org.cytoscape.webservice.psicquic.miriam";
 
@@ -145,12 +148,13 @@ public class InteractionClusterMapper {
 		// Parse ID value
 		if (parts.length >= 2) {
 			final String others = entry.substring(values[0].length() + 1, entry.length());
-			final String[] valParts = SPLITTER_TYPE.split(others);
-			final String newVal = valParts[0].replaceAll("\"", "");
-			values[1] = newVal;
-			if (valParts.length >= 2) {
-				// Parse description
-				values[2] = valParts[1].substring(0, valParts[1].length() - 1).replaceAll("\"", "");
+			final Matcher matcher = VALUE.matcher(others);
+			if (matcher.matches()) {
+				values[1] = matcher.group(1).replaceAll("\"", "");
+				if (matcher.group(2) != null) {
+					// Parse description
+					values[2] = matcher.group(2).replaceAll("\"", "");
+				}
 			}
 		} else {
 			return values;
@@ -230,7 +234,7 @@ public class InteractionClusterMapper {
 		if (currentGeneName != null)
 			sourceRow.set(PREDICTED_GENE_NAME, currentGeneName);
 		else {
-			guessHumanReadableName(sourceRow);
+			guessHumanReadableName(sourceRow, otherSource);
 		}
 		setSpecies(entries[9], sourceRow);
 
@@ -242,7 +246,7 @@ public class InteractionClusterMapper {
 			if (currentGeneName != null)
 				targetRow.set(PREDICTED_GENE_NAME, currentGeneName);
 			else {
-				guessHumanReadableName(targetRow);
+				guessHumanReadableName(targetRow, otherTarget);
 			}
 			setSpecies(entries[10], targetRow);
 		}
@@ -300,7 +304,7 @@ public class InteractionClusterMapper {
 			processSpecies(sourceRow, speciesSourceFirst);
 		}
 		// Try to find human-readable gene name
-		guessHumanReadableName(sourceRow);
+		guessHumanReadableName(sourceRow, otherSource);
 
 		if (targetRow == null) {
 			return;
@@ -316,7 +320,7 @@ public class InteractionClusterMapper {
 			CrossReference speciesTargetFirst = speciesTarget.iterator().next();
 			processSpecies(targetRow, speciesTargetFirst);
 		}
-		guessHumanReadableName(targetRow);
+		guessHumanReadableName(targetRow, otherTarget);
 	}
 
 	public void mapEdgeColumn(final EncoreInteraction interaction, final CyRow row) {
@@ -470,7 +474,18 @@ public class InteractionClusterMapper {
 		return columnName;
 	}
 
-	private void guessHumanReadableName(final CyRow row) {
+	private void guessHumanReadableName(final CyRow row, final Map<String, List<String>> otherNames) {
+		// BioGRID lists the official gene symbol before the synonyms. The columns don't keep that order.
+		final List<String> geneNames = otherNames.get(ENTREZ_GENE_ATTR_NAME);
+		if (geneNames != null) {
+			for (final String name : geneNames) {
+				if (!name.isEmpty() && !NUMBER.matcher(name).matches()) {
+					row.set(PREDICTED_GENE_NAME, name);
+					return;
+				}
+			}
+		}
+
 		boolean found = false;
 
 		// Special handler for STRING. This is a hack...
